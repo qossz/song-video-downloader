@@ -57,4 +57,4 @@ This repository contains the Linux app only. It does not include an Android app 
 
 ## License / الرخصة
 
-No license file is included. A public GitHub repository can be viewed, but others do not receive reuse or redistribution rights unless the owner chooses and adds a license. لم تُضف رخصة بعد؛ نشر المستودع لا يمنح الآخرين حق إعادة استخدام الشيفرة أو توزيعها بدون اختيار الرخصة.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full terms. هذا المشروع مرخّص بموجب رخصة MIT؛ راجع ملف [LICENSE](LICENSE) للاطلاع على الشروط كاملة.
