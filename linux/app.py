@@ -206,9 +206,10 @@ class DownloadApp(Gtk.Application):
             if any(not is_valid_url(url, YOUTUBE_HOSTS) for url in urls):
                 self._send_function("updateStatus", {"title": "تأكد من روابط YouTube", "detail": "كل رابط لازم يكون من YouTube.", "kind": "error"})
                 return
+            has_playlist = len(urls) == 1 and ("list=" in urls[0])
             if mode == "video":
                 engine_mode = "video-batch"
-            elif len(urls) > 1:
+            elif len(urls) > 1 or has_playlist:
                 engine_mode = "audio-batch"
             else:
                 engine_mode = "audio"
