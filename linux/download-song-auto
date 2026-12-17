@@ -1,6 +1,37 @@
+#!/usr/bin/python3
+import json
+import os
+import re
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+from urllib.parse import urlparse
 #!/usr/bin/env bash
 set -uo pipefail
 export PATH="$HOME/.local/bin:$PATH"
+
+playlist_args_for_url() {
+  local target_url="$1"
+  local list_val
+  list_val="$(python3 -c '
+from urllib.parse import urlparse, parse_qs
+import sys
+qs = parse_qs(urlparse(sys.argv[1]).query)
+vals = qs.get("list") or []
+print(vals[0] if vals else "")
+' "$target_url" 2>/dev/null)"
+
+  if [[ -n "$list_val" ]]; then
+    if [[ "$list_val" == RD* ]]; then
+      printf '%s\n' "--yes-playlist" "--playlist-start" "1" "--playlist-end" "30"
+    else
+      printf '%s\n' "--yes-playlist"
+    fi
+  else
+    printf '%s\n' "--no-playlist"
+  fi
+}
 
 # Launch the HTML/CSS interface when opened from the desktop. The interface
 # calls this script again with DOWNLOAD_SONG_MODE to use the existing engine.
@@ -159,8 +190,9 @@ for line in sys.stdin:
         n=$((i + 1))
         printf '# جارٍ تنزيل الأغنية %s من %s\n' "$n" "$total"
         song_pathfile="$(mktemp "${TMPDIR:-/tmp}/song-path.XXXXXX")" || exit 1
+        mapfile -t pl_opts < <(playlist_args_for_url "${valid_urls[$i]}")
         yt-dlp --force-ipv4 --js-runtimes node --remote-components ejs:github \
-          --no-playlist --download-archive "$archive" --ignore-errors --newline \
+          "${pl_opts[@]}" --download-archive "$archive" --ignore-errors --newline \
           --extract-audio --audio-format mp3 --audio-quality 0 \
           --embed-thumbnail --convert-thumbnails jpg --embed-metadata \
           --parse-metadata 'title:(?P<artist>[^|]+?)\s*[-–—]\s*(?P<title>[^|]+?)(?:\s*\|.*)?$' \
@@ -171,9 +203,9 @@ for line in sys.stdin:
           "${valid_urls[$i]}" >>"$batch_log" 2>&1
         result=$?
         if ((result == 0)); then
-          downloaded_path="$(tail -n 1 "$song_pathfile" 2>/dev/null)"
-          if [[ -n "$downloaded_path" && -f "$downloaded_path" ]]; then
-            python3 - "$downloaded_path" <<'PYBATCH'
+          while IFS= read -r downloaded_path; do
+            if [[ -n "$downloaded_path" && -f "$downloaded_path" ]]; then
+              python3 - "$downloaded_path" <<'PYBATCH'
 import os, re, sys
 from pathlib import Path
 from mutagen.id3 import ID3, TALB, TPE2, TIT2, TPE1
@@ -210,7 +242,8 @@ try:
 except Exception as e:
     print(f"تعذّر ضبط الوسوم: {e}", file=sys.stderr)
 PYBATCH
-          fi
+            fi
+          done <"$song_pathfile"
         fi
         rm -f "$song_pathfile"
         if ((result == 0)); then
@@ -287,8 +320,9 @@ PARSEURLS
       for i in "${!valid_urls[@]}"; do
         n=$((i + 1))
         printf '# جارٍ تنزيل الفيديو %s من %s\n' "$n" "$total"
+        mapfile -t pl_opts < <(playlist_args_for_url "${valid_urls[$i]}")
         yt-dlp --force-ipv4 --js-runtimes node --remote-components ejs:github \
-          --no-playlist --download-archive "$archive" --ignore-errors --newline \
+          "${pl_opts[@]}" --download-archive "$archive" --ignore-errors --newline \
           --output "$video_dir/%(upload_date)s - %(title)s [%(id)s].%(ext)s" \
           "${valid_urls[$i]}" >>"$batch_log" 2>&1
         result=$?
